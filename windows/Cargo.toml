@@ -1,0 +1,31 @@
+[package]
+name = "pdfvision-windows"
+version = "0.1.0"
+edition = "2021"
+description = "Windows native PDF rendering and OCR CLI powered by WinRT (Windows.Data.Pdf + Windows.Media.Ocr)"
+license = "MIT"
+
+[[bin]]
+name = "pdfvision"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+windows = { version = "0.58", features = [
+    "Data_Pdf",
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage",
+    "Storage_Streams",
+    "Win32_System_Com",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build (pdfvision-darwin-arm64)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile Swift binary
+        run: |
+          mkdir -p dist
+          swiftc -O -target arm64-apple-macos13.0 macos/main.swift -o dist/pdfvision-darwin-arm64
+          strip dist/pdfvision-darwin-arm64
+          ls -lh dist/pdfvision-darwin-arm64
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfvision-darwin-arm64
+          path: dist/pdfvision-darwin-arm64
+
+  build-windows:
+    name: Build (pdfvision-windows-amd64.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build release binary
+        working-directory: windows
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp windows/target/x86_64-pc-windows-msvc/release/pdfvision.exe dist/pdfvision-windows-amd64.exe
+          ls -lh dist/pdfvision-windows-amd64.exe
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfvision-windows-amd64.exe
+          path: dist/pdfvision-windows-amd64.exe
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum pdfvision-* > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
